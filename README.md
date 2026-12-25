@@ -1,17 +1,73 @@
 # seneca-populate
-[Seneca](senecajs.org) plugin for data population.
+[Seneca](https://senecajs.org) plugin for data population.
 
 [![Npm][BadgeNpm]][Npm]
-[![Dependency Status][david-badge]][david-url]
-[![Travis][BadgeTravis]][Travis]
-[![Coveralls][BadgeCoveralls]][Coveralls]
-[![Maintainability](https://api.codeclimate.com/v1/badges/f944937d8dfb450f4b36/maintainability)](https://codeclimate.com/github/voxgig/seneca-populate/maintainability)
+[![Build][BadgeBuild]][Build]
 [![Gitter][gitter-badge]][gitter-url]
+
+
+## Install
+
+```sh
+npm install seneca@^4 @seneca/entity seneca-populate
+```
+
+Version 3 needs Seneca 4 and Node.js 24 or later. It loads the data into
+the in-memory store of the
+[@seneca/entity](https://www.npmjs.com/package/@seneca/entity) plugin
+(version 29 or later). With Seneca 3, use `seneca-populate@2`.
 
 
 ## Quick Example
 
+Describe the data in a file, `shop-spec.js`. The `calls` are optional: they
+are messages to send once the data is loaded, in the format of
+[seneca-msg-test](https://www.npmjs.com/package/seneca-msg-test).
+
+```js
+module.exports = {
+  data: {
+    shop: {
+      item: {
+        i0: { entity$: '-/shop/item', id: 'i0', name: 'Apple', price: 3 }
+      }
+    }
+  },
+  calls: [
+    {
+      pattern: 'shop:item,add:item',
+      params: { name: 'Pear', price: 2 },
+      out: { name: 'Pear' }
+    }
+  ]
+}
 ```
+
+Name the file in the plugin options:
+
+```js
+const Seneca = require('seneca')
+
+async function run() {
+  const seneca = Seneca()
+    .use('@seneca/entity')
+    .message('shop:item,add:item', async function (msg) {
+      const { name, price } = msg
+      return this.entity('shop/item').data$({ name, price }).save$()
+    })
+    .use('seneca-populate', {
+      populate: true,
+      folder: __dirname,
+      file: 'shop-spec.js'
+    })
+
+  await seneca.ready()
+
+  const items = await seneca.entity('shop/item').list$()
+  console.log(items.map((item) => item.name)) // [ 'Apple', 'Pear' ]
+}
+
+run()
 ```
 
 
@@ -20,9 +76,9 @@
 
 ## Action Patterns
 
-* [cmd:import,role:populate](#-cmdimportrolepopulate-)
-* [cmd:export,role:populate](#-cmdexportrolepopulate-)
-* [cmd:populate,role:populate](#-cmdpopulaterolepopulate-)
+* [role:populate,cmd:export](#-rolepopulatecmdexport-)
+* [role:populate,cmd:import](#-rolepopulatecmdimport-)
+* [role:populate,cmd:populate](#-rolepopulatecmdpopulate-)
 
 
 <!--END:action-list-->
@@ -32,23 +88,23 @@
 
 ## Action Descriptions
 
-### &laquo; `cmd:import,role:populate` &raquo;
+### &laquo; `role:populate,cmd:export` &raquo;
 
-Import a JSON data file (using seneca-mem-store dump format).
-
-
-
-----------
-### &laquo; `cmd:export,role:populate` &raquo;
-
-Export a JSON data file (using seneca-mem-store dump format).
+Export a JSON data file (using @seneca/mem-store dump format).
 
 
 
 ----------
-### &laquo; `cmd:populate,role:populate` &raquo;
+### &laquo; `role:populate,cmd:import` &raquo;
 
-Import JSON data (using seneca-mem-store) and run data construction messages (using seneca-msg-test).
+Import a JSON data file (using @seneca/mem-store dump format).
+
+
+
+----------
+### &laquo; `role:populate,cmd:populate` &raquo;
+
+Import JSON data (using @seneca/mem-store) and run data construction messages (using seneca-msg-test).
 
 
 
@@ -61,13 +117,9 @@ Import JSON data (using seneca-mem-store) and run data construction messages (us
 
 
 
-[BadgeCoveralls]: https://coveralls.io/repos/voxgig/seneca-populate/badge.svg?branch=master&service=github
 [BadgeNpm]: https://badge.fury.io/js/seneca-populate.svg
-[BadgeTravis]: https://travis-ci.org/voxgig/seneca-populate.svg?branch=master
-[Coveralls]: https://coveralls.io/github/voxgig/seneca-populate?branch=master
+[BadgeBuild]: https://github.com/senecajs/seneca-populate/actions/workflows/build.yml/badge.svg
 [Npm]: https://www.npmjs.com/package/seneca-populate
-[Travis]: https://travis-ci.org/voxgig/seneca-populate?branch=master
-[david-badge]: https://david-dm.org/voxgig/seneca-populate.svg
-[david-url]: https://david-dm.org/voxgig/seneca-populate
+[Build]: https://github.com/senecajs/seneca-populate/actions/workflows/build.yml
 [gitter-badge]: https://badges.gitter.im/Join%20Chat.svg
 [gitter-url]: https://gitter.im/senecajs/seneca

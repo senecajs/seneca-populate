@@ -60,3 +60,7 @@ typings/
 *~
 
 test/data/seneca-dump-*
+
+# Lockfiles
+package-lock.json
+yarn.lock

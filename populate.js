@@ -1,16 +1,14 @@
-/* Copyright (c) 2018-2019 voxgig and other contributors, MIT License */
+/* Copyright (c) 2018-2026 voxgig and other contributors, MIT License */
 'use strict'
 
 const Util = require('util')
 const Fs = require('fs')
 
-const Joi = require('@hapi/joi')
-
 const Docs = require('./populate-docs.js')
 const SenecaMsgTest = require('seneca-msg-test')
 
 module.exports = populate
-module.exports.defaults = {
+module.exports.defaults = ({ valid }) => ({
   test: false,
 
   // actions on init are exclusive, populate wins if both true
@@ -25,10 +23,11 @@ module.exports.defaults = {
     depth: 11,
   },
 
-  folder: Joi.string().min(1).default(__dirname),
-  file: Joi.string().min(1), // if null, load most recent
-  prefix: Joi.string().min(1).default('seneca-dump-'),
-}
+  // These strings must not be empty.
+  folder: __dirname,
+  file: valid.Skip(String), // if not given, load most recent
+  prefix: 'seneca-dump-',
+})
 module.exports.errors = {
   populate_not_active:
     'Population of data is disabled by option setting populate=false.',
@@ -98,7 +97,7 @@ function populate(opts) {
     const json = (await Util.promisify(Fs.readFile)(datapath)).toString()
 
     // TODO: stringify necessary?
-    this.post('role:mem-store,cmd:import', { json: json })
+    await this.post('role:mem-store,cmd:import', { json: json })
 
     already_run.import = true
   }
@@ -156,41 +155,44 @@ const intern = (module.exports.intern = {
         log: false,
         context: {},
         fix: '',
+        pattern: '',
         calls: [],
         depends: [],
       },
       require(specfile)
     )
 
+    // `fix` is the older name of `pattern`, see seneca-msg-test.
+    spec.pattern = '' === spec.pattern ? spec.fix : spec.pattern
+
     spec.depends =
       'string' === typeof spec.depends ? [spec.depends] : spec.depends
 
     if (Array.isArray(spec.depends) && 0 < spec.depends.length) {
-      if (spec.depends < opts.limits.depends) {
+      if (opts.limits.depends < spec.depends.length) {
         seneca.fail('exceeds_depends_limit', {
           max: opts.limits.depends,
           depends: spec.depends,
         })
       }
       for (var i = 0; i < spec.depends.length; i++) {
-        var fork = seneca.util.deepextend({ path: [] }, { path: path })
-        await intern.populate(seneca, opts, spec.depends[i], fork.path)
+        await intern.populate(seneca, opts, spec.depends[i], [...path])
       }
     }
 
-    var json = JSON.stringify(intern.load_data(spec, seneca.util.deepextend))
+    var json = JSON.stringify(intern.load_data(spec, seneca.util.deep))
 
     await seneca.post('role:mem-store,cmd:import,merge:true', { json: json })
-    await SenecaMsgTest.intern.run(seneca, spec)
+    await SenecaMsgTest.intern.run(seneca, spec, spec.calls)
   },
 
-  load_data: function (spec, deepextend) {
+  load_data: function (spec, deep) {
     var data = {}
 
     if ('string' === typeof spec.data) {
-      data = deepextend(data, JSON.parse(spec.data))
+      data = deep(data, JSON.parse(spec.data))
     } else if ('object' === typeof spec.data) {
-      data = deepextend(data, spec.data)
+      data = deep(data, spec.data)
     }
 
     var files = spec.files || spec.file
@@ -199,7 +201,7 @@ const intern = (module.exports.intern = {
 
       for (var i = 0; i < files.length; i++) {
         var filedata = require(files[i])
-        data = deepextend(data, filedata)
+        data = deep(data, filedata)
       }
     }
 
