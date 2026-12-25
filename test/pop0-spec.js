@@ -1,8 +1,5 @@
-/* Copyright (c) 2018-2019 voxgig and other contributors, MIT License */
+/* Copyright (c) 2018-2026 voxgig and other contributors, MIT License */
 'use strict'
-
-const Optioner = require('optioner')
-const Joi = Optioner.Joi
 
 module.exports = {
   data: JSON.stringify(require(__dirname + '/pop0-data.json')),

@@ -1,4 +1,4 @@
-/* Copyright (c) 2018 voxgig and other contributors, MIT License */
+/* Copyright (c) 2018-2026 voxgig and other contributors, MIT License */
 'use strict'
 
 const Seneca = require('seneca')
@@ -6,9 +6,7 @@ const Plugin = require('..')
 
 Seneca()
   .test('print')
-  .use('promisify')
-  .use('seneca-joi')
-  .use('repl')
-  .use('entity')
-  .use('member')
-  .use(Plugin, { populate: true, file: 'a.json' })
+  .use('@seneca/repl')
+  .use('@seneca/entity')
+  .use('seneca-member')
+  .use(Plugin, { populate: true, folder: __dirname, file: 'pop1-spec.js' })
